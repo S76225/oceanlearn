@@ -1,0 +1,43 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isValidImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Admin-managed educational images (readable by all users, writable by admins only).
+    match /lesson_images/{lessonId}/{fileName} {
+      allow read: if true;
+      allow write, delete: if isAdmin() && isValidImage();
+    }
+    match /species_images/{speciesId}/{fileName} {
+      allow read: if true;
+      allow write, delete: if isAdmin() && isValidImage();
+    }
+    match /challenge_images/{challengeId}/{fileName} {
+      allow read: if true;
+      allow write, delete: if isAdmin() && isValidImage();
+    }
+    match /quiz_images/{questionId}/{fileName} {
+      allow read: if true;
+      allow write, delete: if isAdmin() && isValidImage();
+    }
+
+    // Private photo evidence: readable only by owner and admins; max 5 MB image.
+    match /evidence/{userId}/{submissionId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == userId && isValidImage();
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Admin role can ONLY be assigned via trusted backend / Firebase Console.
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users collection: normal users can only create role == 'user' and cannot escalate role.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'user';
+      allow update: if (isOwner(uid)
+        && request.resource.data.role == resource.data.role)
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // User progress: owner can read and update their own progress; admin can award approved challenge rewards.
+    match /user_progress/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Educational catalog: public read published/all, admin full CRUD.
+    match /lessons/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /marine_species/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /quiz_questions/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /activities/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Quiz history: owner creates/reads/deletes their own attempts; admin can read.
+    match /quiz_results/{id} {
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+    }
+
+    // Challenge submissions:
+    // - Users can only create with status 'in_progress' or 'pending' and pointsAwarded == false.
+    // - Only Admins can set status to 'approved' or 'rejected'.
+    match /challenge_submissions/{id} {
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status in ['in_progress', 'pending']
+        && request.resource.data.pointsAwarded == false;
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource != null
+        && resource.data.userId == request.auth.uid
+        && resource.data.status in ['in_progress', 'rejected']
+        && request.resource.data.status in ['in_progress', 'pending']
+        && request.resource.data.pointsAwarded == false
+        && request.resource.data.rewardPoints == resource.data.rewardPoints
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Favourites: owner manages only their own favourites.
+    match /favourites/{id} {
+      allow read, delete: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Reward audit transactions: deterministic IDs prevent duplicate rewards.
+    match /reward_transactions/{id} {
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+  }
+}

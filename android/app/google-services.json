@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "141578789902",
+    "project_id": "oceanlearn-d4724",
+    "storage_bucket": "oceanlearn-d4724.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:141578789902:android:6b6fcfb9572ac05e48885f",
+        "android_client_info": {
+          "package_name": "com.example.oceanlearn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAChQRXszbg_nwKIzYsnNMLRRvGLvyomxw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
